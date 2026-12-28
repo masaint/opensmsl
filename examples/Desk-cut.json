@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Desk cut",
+  "postGain": -1,
+  "bands": [
+    {
+      "type": "PK",
+      "f0": 145,
+      "Q": 1.2,
+      "gain": -1.5,
+      "enabled": true
+    },
+    {
+      "type": "PK",
+      "f0": 290,
+      "Q": 1.7,
+      "gain": -1,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+# Working with the equalizer
+
+## Connection and safety
+
+Keep amplifier gain low when switching presets, reconnecting USB, bypassing or restoring. A negative post gain is not a master volume or guaranteed anti-clipping limiter. Close the SMSL browser editor and other OpenSMSL processes. The UI and CLI share a device lock. If a stale window owns it, close that window.
+
+Connect the supported USB DAC and wait for **In sync**. The first read takes about 10–20 seconds on the test PC. The amber indicator shows discovery or an unavailable device. A green indicator means authenticated and read. The app backs up the current hardware bank locally before editing. If there is more than one matching DAC choose one explicitly. On disconnect the editor retains the last view and suspends hardware changes. It reopens and reads the device on return. Use **Read DAC** after a failure or external modification. A failed batch can leave some changes applied. Writes are never automatically replayed after a connection loss.
+
+## Making a change
+
+- Choose a user profile at right. The toolbar also lists factory profiles. To copy a factory curve, store a snapshot, switch to a user slot, open that snapshot and load its filters.
+- Select a numbered band or click its node. Drag for log frequency and gain. Shift-drag makes finer adjustments. Ctrl-select nodes to move them together. Wheel over a node changes Q. Right click for type, reset and bypass. Double-click empty graph space to reuse a disabled or flat bell position if one exists.
+- Left and right arrows move between bands. Delete disables selected filters. Use Ctrl+Z / Ctrl+Y or Undo / Redo. Click a numeric field to type a precise value. Double-click selects text in edit mode. Use Reset to return the selected band to a disabled bell at its default frequency.
+- **Live** starts enabled. Turn it off before experimenting if you prefer manual **Apply**. **Pending** means a draft differs from last hardware readback. **Live verified** means the edited parameters read back successfully. **Unsaved** compares with the current session baseline. Hardware has no known independent dirty flag.
+- A and B start identical. Switch, edit and compare. These are two local drafts for the current slot. With Live enabled, switching sends the chosen settings. **Revert** returns to the session baseline or last verified save. A refresh starts a new baseline.
+- The graph shows the configured response even while bypassed. **Bypass** indicates EQ is off. **EQ on** indicates enabled. The switch changes playback globally. **Save to DAC** explicitly persists the current user slot. Never remove USB during a write. Switching layouts in Settings requires bypass. This can recall different sets for every user slot. Back up first. No automatic redistribution or silent truncation.
+
+## Files and recovery
+
+**Store snapshot** saves locally. Use the star and search by category or name. The menu on each entry can duplicate, rename, change category or delete. The last deletion can be undone. Import adds no hardware settings until you choose to load. Loading retains the destination slot name. Export as JSON for full fields. APO-style text expresses the conventional filter parameters. Post gain maps to preamp for text exchange, which can change internal headroom. Unsupported types, out-of-range values and unknown directives are rejected. Integer post gain ranges from −50 to 0 dB. The text importer warns and rounds fractional preamp down. Empty OFF NONE rows can be omitted with a warning. Extra device positions are disabled when a shorter preset is loaded. Use Q-based text with Hz and dB units. Verify the filter list before applying.
+
+Settings can restore the first full bank captured in the session or a previous bank JSON in the backups folder. With the save option off, restore writes the working parameters without explicitly saving slots. Enable the option only for a deliberate persistent restore. It commits all user slots and may select them in sequence. Factory modes cannot be written. Verify your final bypass and slot. Layout and enable commands can have independent persistence. A bank describes one band layout, not other layouts or a flash dump.
+
+## Response and measurement
+
+Set the model rate to the intended playback rate. The DAC does not supply the internal DSP clock through the observed EQ commands. Phase wraps at ±180°. **Auto cut** can reduce post gain after edits. Estimated peak is the model's magnitude maximum through Nyquist. Internal clipping can occur before attenuation. The optional bass limit blocks editor transfers with individual enabled boosts above +6 dB below 150 Hz. It is not a device-wide limiter.
+
+Overlay accepts two-column Hz/SPL text, CSV or FRD using decimal points. Export REW measurements without phase if possible. Further columns are ignored. Import a measurement made with EQ off. Grey is measured deviation from the reference plus octave tilt. Amber is the prediction after applying the model. Multiple traces are averaged in dB on their shared log interval. Smoothing uses an octave-width moving window. Preview fit greedily adds bells in unused or neutral slots within the chosen range. Max boost starts at zero. The fit avoids boosting measured deficits deeper than 6 dB. It turns Live off and requires Apply. This is an experimental estimate, not a substitute for measuring again.
+
+## CLI
+
+Use PowerShell in the extracted directory. Close the desktop editor first. Slots and bands are one based. Use fresh filenames for exports.
+
+~~~powershell
+.\opensmsl-cli.exe list
+.\opensmsl-cli.exe info
+.\opensmsl-cli.exe read
+.\opensmsl-cli.exe backup original.json
+.\opensmsl-cli.exe export current.json
+.\opensmsl-cli.exe convert current.json current.txt
+~~~
+
+The next examples change device settings. Pause playback, turn off the amplifier and verify the destination slot before using them.
+
+~~~powershell
+.\opensmsl-cli.exe select 9 --apply
+.\opensmsl-cli.exe band 1 PK 1000 -1 1.4 --apply
+.\opensmsl-cli.exe save --apply
+.\opensmsl-cli.exe restore original.json --apply --save
+~~~
+
+The CLI reads a complete bank and writes a verified local backup before changes. A save can take several seconds. For JSON load, use a name of 1–16 UTF-8 bytes. CLI load uses the file name field as the hardware slot label. Run help for the full command list.
+
