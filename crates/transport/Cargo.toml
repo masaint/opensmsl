@@ -1,0 +1,10 @@
+[package]
+name="transport"
+version="0.1.0"
+edition="2024"
+license="MIT"
+[dependencies]
+hidapi="2.6"
+protocol.workspace=true
+anyhow.workspace=true
+tracing.workspace=true
