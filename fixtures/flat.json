@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "name": "Flat",
+  "postGain": 0,
+  "bands": [
+    {
+      "type": "PK",
+      "f0": 20.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 28.169016
+    },
+    {
+      "type": "PK",
+      "f0": 25.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 17.857143
+    },
+    {
+      "type": "PK",
+      "f0": 31.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 22.142857
+    },
+    {
+      "type": "PK",
+      "f0": 39.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 27.857143
+    },
+    {
+      "type": "PK",
+      "f0": 49.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 69.014084
+    },
+    {
+      "type": "PK",
+      "f0": 61.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 43.57143
+    },
+    {
+      "type": "PK",
+      "f0": 76.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 54.285713
+    },
+    {
+      "type": "PK",
+      "f0": 95.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 67.85714
+    },
+    {
+      "type": "PK",
+      "f0": 120.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 85.71429
+    },
+    {
+      "type": "PK",
+      "f0": 150.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 211.26761
+    },
+    {
+      "type": "PK",
+      "f0": 185.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 132.14285
+    },
+    {
+      "type": "PK",
+      "f0": 230.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 164.28572
+    },
+    {
+      "type": "PK",
+      "f0": 290.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 207.14285
+    },
+    {
+      "type": "PK",
+      "f0": 360.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 507.04227
+    },
+    {
+      "type": "PK",
+      "f0": 455.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 325.0
+    },
+    {
+      "type": "PK",
+      "f0": 565.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 403.57144
+    },
+    {
+      "type": "PK",
+      "f0": 705.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 503.57144
+    },
+    {
+      "type": "PK",
+      "f0": 885.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 632.1429
+    },
+    {
+      "type": "PK",
+      "f0": 1100.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 1549.2958
+    },
+    {
+      "type": "PK",
+      "f0": 1400.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 1000.0
+    },
+    {
+      "type": "PK",
+      "f0": 1700.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 1214.2858
+    },
+    {
+      "type": "PK",
+      "f0": 2150.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 1535.7142
+    },
+    {
+      "type": "PK",
+      "f0": 2700.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 3802.817
+    },
+    {
+      "type": "PK",
+      "f0": 3350.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 2392.8572
+    },
+    {
+      "type": "PK",
+      "f0": 4200.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 3000.0
+    },
+    {
+      "type": "PK",
+      "f0": 5250.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 3750.0
+    },
+    {
+      "type": "PK",
+      "f0": 6550.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 4678.5713
+    },
+    {
+      "type": "PK",
+      "f0": 8200.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 11549.296
+    },
+    {
+      "type": "PK",
+      "f0": 10000.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 7142.857
+    },
+    {
+      "type": "PK",
+      "f0": 13000.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 9285.714
+    },
+    {
+      "type": "PK",
+      "f0": 16000.0,
+      "Q": 1.4,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 11428.571
+    },
+    {
+      "type": "PK",
+      "f0": 20000.0,
+      "Q": 0.71,
+      "gain": 0.0,
+      "enabled": true,
+      "bw": 28169.016
+    }
+  ]
+}
