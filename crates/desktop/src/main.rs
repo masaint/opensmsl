@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
+mod fluent;
 mod graph;
 mod panels;
+mod simple;
 mod worker;
 use dsp::Model;
 use eframe::egui::*;
@@ -10,25 +12,25 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use worker::{Event, Op, Worker};
 const ACC: Color32 = Color32::from_rgb(78, 226, 194);
-const BASE: Color32 = Color32::from_rgb(16, 20, 26);
-const BG: Color32 = Color32::from_rgb(22, 26, 33);
-const CARD: Color32 = Color32::from_rgb(31, 36, 45);
-const BORDER: Color32 = Color32::from_rgb(51, 58, 69);
-const INK: Color32 = Color32::from_rgb(230, 236, 243);
-const DIM: Color32 = Color32::from_rgb(155, 169, 186);
-const WARN: Color32 = Color32::from_rgb(255, 177, 104);
+const BASE: Color32 = Color32::from_rgb(15, 20, 26);
+const BG: Color32 = Color32::TRANSPARENT;
+const CARD: Color32 = Color32::from_rgba_premultiplied(13, 13, 13, 13);
+const BORDER: Color32 = Color32::from_rgba_premultiplied(26, 26, 26, 26);
+const INK: Color32 = Color32::from_rgb(248, 249, 250);
+const DIM: Color32 = Color32::from_rgb(190, 194, 201);
+const WARN: Color32 = Color32::from_rgb(255, 204, 122);
 fn colour(i: usize) -> Color32 {
     let h = (0.49 + i as f32 * 0.095) % 1.;
     ecolor::Hsva::new(h, 0.52, 0.97, 1.).into()
 }
 fn small(t: impl Into<String>) -> RichText {
-    RichText::new(t).size(11.).strong().color(DIM)
+    RichText::new(t).size(13.).color(DIM)
 }
 fn btn(ui: &mut Ui, t: &str) -> Response {
     ui.add(
         Button::new(RichText::new(t).size(13.))
             .min_size(vec2(0., 30.))
-            .corner_radius(6),
+            .corner_radius(4),
     )
 }
 fn primary(ui: &mut Ui, t: &str) -> Response {
@@ -36,11 +38,15 @@ fn primary(ui: &mut Ui, t: &str) -> Response {
         Button::new(RichText::new(t).color(BASE).strong())
             .fill(ACC)
             .min_size(vec2(0., 32.))
-            .corner_radius(6),
+            .corner_radius(4),
     )
 }
 fn card() -> Frame {
-    Frame::new().fill(CARD).corner_radius(9).inner_margin(13)
+    Frame::new()
+        .fill(CARD)
+        .stroke(Stroke::new(1.0_f32, BORDER))
+        .corner_radius(7)
+        .inner_margin(13)
 }
 fn file() -> rfd::FileDialog {
     rfd::FileDialog::new().add_filter("EQ", &["json", "txt", "peq", "cfg"])
@@ -49,6 +55,7 @@ fn lib_path() -> PathBuf {
     device::storage().join("library.json")
 }
 struct App {
+    acrylic: bool,
     io: Worker,
     ports: Vec<String>,
     chosen: Option<String>,
@@ -67,6 +74,7 @@ struct App {
     problem: String,
     notice: String,
     last_edit: Instant,
+    simple: bool,
     live: bool,
     library: Library,
     lib_error: bool,
@@ -91,29 +99,18 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = &cc.egui_ctx;
-        let mut style = (*ctx.style()).clone();
-        style.visuals = Visuals::dark();
-        style.visuals.panel_fill = BG;
-        style.visuals.window_fill = CARD;
-        style.visuals.extreme_bg_color = BASE;
-        style.visuals.override_text_color = Some(INK);
-        style.visuals.selection.bg_fill = Color32::from_rgb(35, 96, 88);
-        style.visuals.selection.stroke = Stroke::new(1.5_f32, ACC);
-        style.visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(43, 50, 61);
-        style.visuals.widgets.inactive.bg_fill = BORDER;
-        style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(54, 66, 79);
-        style.visuals.widgets.active.weak_bg_fill = Color32::from_rgb(43, 101, 94);
-        style.spacing.item_spacing = vec2(7., 7.);
-        style.spacing.button_padding = vec2(10., 5.);
-        style.spacing.interact_size.y = 27.;
-        style
-            .text_styles
-            .insert(TextStyle::Body, FontId::proportional(14.));
-        style
-            .text_styles
-            .insert(TextStyle::Button, FontId::proportional(13.5));
-        ctx.set_style(style);
-        let loaded = Library::load(&lib_path());
+        let mut app = Self::init(
+            ctx,
+            worker::start(ctx.clone()),
+            Library::load(&lib_path()),
+            std::fs::read_to_string(device::storage().join("view.txt"))
+                .is_ok_and(|s| s.trim() == "simple"),
+        );
+        app.acrylic = fluent::backdrop(cc);
+        app
+    }
+    fn init(ctx: &Context, io: Worker, loaded: anyhow::Result<Library>, simple: bool) -> Self {
+        fluent::theme(ctx);
         let lib_error = loaded.is_err();
         let problem = loaded
             .as_ref()
@@ -121,7 +118,8 @@ impl App {
             .map(|e| format!("Library locked to prevent overwrite: {e}"))
             .unwrap_or_default();
         Self {
-            io: worker::start(ctx.clone()),
+            acrylic: false,
+            io,
             ports: vec![],
             chosen: None,
             bank: None,
@@ -139,6 +137,7 @@ impl App {
             problem,
             notice: String::new(),
             last_edit: Instant::now(),
+            simple,
             live: true,
             library: loaded.unwrap_or_default(),
             lib_error,
@@ -291,7 +290,7 @@ impl App {
         self.pending = Some((msg.into(), op))
     }
     fn change(&mut self, mut p: Profile) {
-        if self.auto {
+        if self.auto && !self.simple {
             let m = Model::new(&p, self.fs);
             if let Some(g) = m.suggestion(self.margin) {
                 p.post = p.post.min(g)
@@ -339,10 +338,22 @@ impl App {
         let edit = self.writable() && idle;
         let ready = idle && self.verified;
         ui.horizontal_centered(|ui|{
- let (r,_)=ui.allocate_exact_size(vec2(28.,28.),Sense::hover());
- for(i,h)in[4.,9.,13.,7.,3.].iter().enumerate(){let x=r.left()+3.+i as f32*5.;ui.painter().line_segment([pos2(x,r.center().y-h),pos2(x,r.center().y+h)],Stroke::new(2.6_f32,ACC));}
- ui.label(RichText::new("OpenSMSL").strong().size(19.));ui.add_space(4.);
- let (r,_)=ui.allocate_exact_size(Vec2::splat(9.),Sense::hover());ui.painter().circle_filled(r.center(),4.,if self.verified{ACC}else{WARN});
+ ui.label(RichText::new("\u{e9e9}").size(19.).color(if self.verified{ACC}else{DIM}));
+ ui.label(fluent::title("SU-1 DSP",16.));ui.add_space(12.);
+ let switch=idle && !self.unsynced() && self.pending.is_none() && self.imported.is_none();
+ ui.add_enabled_ui(switch,|ui|{
+ for (simple,label) in [(true,"Simple"),(false,"Advanced")] {
+ ui.add_space(6.);
+ if fluent::tab(ui,label,self.simple==simple).clicked() && self.simple!=simple {
+ self.simple=simple;
+ self.gesture=None;
+ if let Err(e)=std::fs::write(device::storage().join("view.txt"),if simple {"simple"}else{"advanced"}) {
+ self.notice=format!("Could not remember the view. {e}");
+ }
+ }
+ }
+ }).response.on_disabled_hover_text("Apply or discard pending edits before switching views");
+ if self.ports.len()>1 || self.chosen.is_some() {
  ui.add_enabled_ui(idle,|ui|{
  ComboBox::from_id_salt("device").selected_text("SU-1 DSP").width(110.).show_ui(ui,|ui|{
  if self.ports.is_empty(){ui.label("No compatible DAC");}
@@ -351,6 +362,8 @@ impl App {
  self.chosen=Some(path.clone());self.original=None;self.send(Op::Pick(path));}}
  });
  });
+ }
+ ui.add_space(10.);
  if let Some(b)=self.bank.clone(){
  ui.add_enabled_ui(ready&&!self.unsynced(),|ui|{
  ComboBox::from_id_salt("slot").selected_text(format!("{}{}",b.current().name,if self.dirty(){" *"}else{""})).width(132.).show_ui(ui,|ui|{
@@ -361,20 +374,22 @@ impl App {
  }}
  });});
  ui.add_enabled_ui(edit,|ui|{
- if ui.add_enabled(self.history.can_undo(),Button::new("Undo")).on_hover_text("Undo · Ctrl Z").clicked(){self.history(true)}
- if ui.add_enabled(self.history.can_redo(),Button::new("Redo")).on_hover_text("Redo · Ctrl Y").clicked(){self.history(false)}
+ if fluent::tool(ui,self.history.can_undo(),"\u{e7a7}","Undo   Ctrl+Z").clicked(){self.history(true)}
+ if fluent::tool(ui,self.history.can_redo(),"\u{e7a6}","Redo   Ctrl+Y").clicked(){self.history(false)}
+ if !self.simple {
  if ui.selectable_label(!self.side_b,"A").clicked()&&self.side_b{self.comparison()}
  if ui.selectable_label(self.side_b,"B").clicked()&&!self.side_b{self.comparison()}
+ }
  });
  ui.add_enabled_ui(ready&&!self.unsynced(),|ui|{
- if ui.add(Button::new(RichText::new(if b.enabled{"EQ on"}else{"Bypass"}).color(if b.enabled{ACC}else{WARN}))).on_hover_text("Toggle hardware EQ").clicked(){
- self.ask("Change hardware bypass? This may raise output. Lower amplifier volume first.",Op::Enable(!b.enabled))}
+ if fluent::power(ui,b.enabled).on_hover_text(if b.enabled {"Bypass the hardware EQ"} else {"Enable the hardware EQ"}).clicked(){
+ self.ask(if b.enabled {"Turn EQ off? Removing cuts may raise output. Lower the amplifier first."} else {"Turn EQ on for this slot? Boosts can raise output. Lower the amplifier first."},Op::Enable(!b.enabled))}
  });
  }
  ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
- if btn(ui,"Settings").clicked(){self.settings=true}
+ if fluent::tool(ui,true,"\u{e713}","Settings").clicked(){self.settings=true}
  ui.add_enabled_ui(edit&&!self.unsynced(),|ui|{if primary(ui,"Save to DAC").on_hover_text("Persist active user slot to flash").clicked(){self.ask("Write the verified active user slot to device memory?",Op::Save)}});
- if idle&&btn(ui,"Read DAC").on_hover_text("Refresh from the device").clicked(){
+ if idle&&btn(ui,"\u{e72c}   Read DAC").on_hover_text("Refresh from the device").clicked(){
  if self.dirty()||self.unsynced(){self.ask("Reload from hardware? The undo history will clear.",Op::Refresh)}else{self.send(Op::Refresh)}
  }
  });
@@ -398,6 +413,9 @@ impl App {
                 self.history(false)
             }
         }
+        if self.simple {
+            return;
+        }
         if let Some(mut p) = self.edit.clone() {
             let n = p.bands.len();
             let i = self.graph.selected;
@@ -418,7 +436,19 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _: &Visuals) -> [f32; 4] {
+        if self.acrylic {
+            [0.012, 0.014, 0.018, 0.38]
+        } else {
+            [0.115, 0.118, 0.13, 1.]
+        }
+    }
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.render(ctx);
+    }
+}
+impl App {
+    fn render(&mut self, ctx: &Context) {
         self.receive();
         if self.busy.is_some() && ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
@@ -433,16 +463,27 @@ impl eframe::App for App {
             .exact_height(64.)
             .frame(
                 Frame::new()
-                    .fill(BG)
+                    .fill(Color32::from_white_alpha(5))
                     .inner_margin(Margin::symmetric(16, 0))
                     .stroke(Stroke::new(1.0_f32, BORDER)),
             )
             .show(ctx, |ui| self.toolbar(ui));
+        if self.verified && self.bank.as_ref().is_some_and(|b| !b.enabled) {
+            TopBottomPanel::top("bypass").exact_height(35.)
+            .frame(Frame::new().fill(Color32::from_rgba_unmultiplied(161,103,30,40)).inner_margin(Margin::symmetric(16,0)))
+            .show(ctx,|ui|{ui.horizontal_centered(|ui|{
+                ui.label(RichText::new("\u{e946}").size(16.).color(WARN));
+                ui.label("Bypassed   ·   Enable EQ to hear preset and filter changes.");
+                if ui.add_enabled(self.busy.is_none() && !self.unsynced(), Button::new("Enable EQ")).clicked(){
+                    self.ask("Turn EQ on for this slot? Boosts can raise output. Lower the amplifier first.",Op::Enable(true));
+                }
+            });});
+        }
         TopBottomPanel::bottom("status")
             .exact_height(36.)
             .frame(
                 Frame::new()
-                    .fill(BASE)
+                    .fill(Color32::from_black_alpha(35))
                     .inner_margin(Margin::symmetric(16, 0)),
             )
             .show(ctx, |ui| {
@@ -469,7 +510,11 @@ impl eframe::App for App {
                                     && self.busy.is_none()
                                     && self.problem.is_empty()
                                 {
-                                    "Pending live changes"
+                                    if self.simple || !self.live {
+                                        "Draft only · Apply to hear changes"
+                                    } else {
+                                        "Pending live changes"
+                                    }
                                 } else {
                                     text
                                 },
@@ -489,7 +534,7 @@ impl eframe::App for App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(b) = &self.bank {
                             ui.label(small(format!(
-                                "{}    /    {} bands    /    USB HID",
+                                "{}     ·     {} bands     ·     USB",
                                 b.firmware, b.count
                             )));
                         } else {
@@ -498,21 +543,27 @@ impl eframe::App for App {
                     });
                 });
             });
-        SidePanel::right("library")
-            .default_width(245.)
-            .width_range(220.0..=330.)
-            .resizable(true)
-            .frame(
-                Frame::new()
-                    .fill(Color32::from_rgb(26, 31, 39))
-                    .inner_margin(13),
-            )
-            .show(ctx, |ui| self.library_panel(ui));
+        if !self.simple {
+            SidePanel::right("library")
+                .default_width(245.)
+                .width_range(220.0..=330.)
+                .resizable(true)
+                .frame(
+                    Frame::new()
+                        .fill(Color32::from_black_alpha(27))
+                        .inner_margin(13),
+                )
+                .show(ctx, |ui| self.library_panel(ui));
+        }
         CentralPanel::default()
             .frame(Frame::new().fill(BG).inner_margin(16))
             .show(ctx, |ui| {
                 if let Some(p) = self.edit.clone() {
-                    self.editor(ui, p)
+                    if self.simple {
+                        self.simple_editor(ui, p)
+                    } else {
+                        self.editor(ui, p)
+                    }
                 } else {
                     ui.centered_and_justified(|ui| {
                         ui.vertical_centered(|ui| {
@@ -545,6 +596,7 @@ impl eframe::App for App {
         }
         if self.verified
             && self.writable()
+            && !self.simple
             && self.live
             && self.busy.is_none()
             && self.unsynced()
@@ -602,16 +654,24 @@ fn main() -> eframe::Result {
             .with_writer(std::sync::Mutex::new(f))
             .try_init();
     }
-    let opts = eframe::NativeOptions {
-        viewport: ViewportBuilder::default()
-            .with_inner_size([1380., 820.])
-            .with_min_inner_size([1160., 690.])
-            .with_icon(icon()),
-        ..Default::default()
-    };
+    let opts = window_options();
     eframe::run_native(
         "OpenSMSL · Hardware Equalizer",
         opts,
         Box::new(|cc| Ok(Box::new(App::new(cc)))),
     )
 }
+
+fn window_options() -> eframe::NativeOptions {
+    eframe::NativeOptions {
+        viewport: ViewportBuilder::default()
+            .with_transparent(true)
+            .with_inner_size([1380., 820.])
+            .with_min_inner_size([1160., 690.])
+            .with_icon(icon()),
+        ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod ui_tests;

@@ -19,11 +19,9 @@ impl App {
             .min(0.) as i32;
         let is_factory = self.bank.as_ref().is_some_and(|b| b.active < b.factory);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Response").strong().size(21.));
-            ui.label(small(format!("MODEL   /   {} kHz", self.fs / 1000.)));
-            if self.bank.as_ref().is_some_and(|b| !b.enabled) {
-                ui.label(RichText::new("Bypassed").color(WARN));
-            }
+            ui.label(fluent::title("Frequency response", 21.));
+            ui.label(small(format!("{} kHz model", self.fs / 1000.)));
+
             if !self.verified {
                 ui.label("Offline preview");
             }
@@ -64,7 +62,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 3.;
             for (i, b) in p.bands.iter().enumerate() {
                 let on = self.graph.selected == i;
-                let c = if b.enabled || on { colour(i) } else { DIM };
+                let c = if on || b.enabled { colour(i) } else { DIM };
                 let r = ui.add_sized(
                     [w.min(62.), 27.],
                     Button::new(RichText::new((i + 1).to_string()).size(12.).color(if on {
@@ -72,7 +70,8 @@ impl App {
                     } else {
                         c
                     }))
-                    .fill(if on { c } else { CARD })
+                    .fill(if on { c } else { Color32::TRANSPARENT })
+                    .stroke(Stroke::NONE)
                     .corner_radius(5),
                 );
                 if r.on_hover_text(format!(
@@ -98,7 +97,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(
-                            RichText::new(format!("BAND  {:02}", i + 1))
+                            RichText::new(format!("Band {:02}", i + 1))
                                 .color(colour(i))
                                 .strong()
                                 .size(12.),
@@ -108,7 +107,7 @@ impl App {
                     });
                     ui.separator();
                     ui.vertical(|ui| {
-                        ui.label(small("FILTER"));
+                        ui.label(small("Filter"));
                         ComboBox::from_id_salt("filter")
                             .width(106.)
                             .selected_text(b.kind.name())
@@ -125,7 +124,7 @@ impl App {
                             });
                     });
                     ui.vertical(|ui| {
-                        ui.label(small("FREQUENCY"));
+                        ui.label(small("Frequency"));
                         let r = ui.add(
                             DragValue::new(&mut b.hz)
                                 .range(20.0..=20000.)
@@ -138,7 +137,7 @@ impl App {
                         }
                     });
                     ui.vertical(|ui| {
-                        ui.label(small("GAIN"));
+                        ui.label(small("Gain"));
                         ui.add_enabled(
                             b.kind.gain(),
                             DragValue::new(&mut b.gain)
@@ -149,7 +148,7 @@ impl App {
                         );
                     });
                     ui.vertical(|ui| {
-                        ui.label(small("Q FACTOR"));
+                        ui.label(small("Q factor"));
                         if ui
                             .add(
                                 DragValue::new(&mut b.q)
@@ -164,7 +163,7 @@ impl App {
                         }
                     });
                     ui.vertical(|ui| {
-                        ui.label(small("WIDTH"));
+                        ui.label(small("Width"));
                         ui.label(RichText::new(format!("{:.1} Hz", b.width())).color(DIM));
                     });
                     if ui
@@ -176,7 +175,7 @@ impl App {
                     }
                     ui.separator();
                     ui.vertical(|ui| {
-                        ui.label(small("POST GAIN"));
+                        ui.label(small("Post gain"));
                         ui.add(
                             DragValue::new(&mut p.post)
                                 .range(-50..=0)
@@ -226,7 +225,7 @@ impl App {
     }
     pub(super) fn library_panel(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.heading("Library");
+            ui.label(fluent::title("Presets", 20.));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .toggle_value(&mut self.favs, "★")
@@ -266,7 +265,7 @@ impl App {
         });
         ui.separator();
         if let Some(b) = &self.bank {
-            ui.label(small("ON DEVICE"));
+            ui.label(small("On this DAC"));
             let enabled = self.verified && self.busy.is_none() && !self.unsynced();
             let active = b.active;
             let slots = b
@@ -278,13 +277,13 @@ impl App {
             for (i, name) in slots.into_iter().enumerate() {
                 let m = 7 + i as u8;
                 let checked = m == active;
-                let label = format!("{}    {}", i + 1, name);
+                let label = format!("\u{e8d6}     {name}");
                 if ui
                     .add_enabled(
                         enabled,
                         Button::new(RichText::new(label).color(if checked { ACC } else { INK }))
                             .fill(if checked {
-                                Color32::from_rgb(35, 63, 65)
+                                Color32::from_white_alpha(27)
                             } else {
                                 CARD
                             })
@@ -306,7 +305,7 @@ impl App {
             ui.separator();
         }
         ui.horizontal(|ui| {
-            ui.label(small("LOCAL PROFILES"));
+            ui.label(small("Saved profiles"));
             if self.removed.is_some() && ui.small_button("Undo delete").clicked() {
                 self.library.entries.insert(0, self.removed.take().unwrap());
                 self.store();
@@ -321,7 +320,7 @@ impl App {
                 if self.library.entries.is_empty() {
                     ui.add_space(7.);
                     ui.label(
-                        RichText::new("Store a snapshot or import filters.")
+                        RichText::new("Save a snapshot or import a profile to keep it here.")
                             .color(DIM)
                             .size(13.),
                     );
@@ -391,7 +390,7 @@ impl App {
             if ui
                 .add_sized(
                     [ui.available_width(), 30.],
-                    Button::new("+  Store snapshot"),
+                    Button::new("\u{e710}   Save snapshot"),
                 )
                 .clicked()
             {

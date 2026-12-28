@@ -12,11 +12,21 @@ OpenSMSL sends HID reports directly to the DAC. The DAC runs the filters and kee
 
 **Supported target** · SMSL SU-1 DSP with VID 152A, PID 85DD, bcdDevice 0815 and HID firmware string `hf87611_v8.1.5_b00`. The original SU-1 is a different product. The tested unit had a modified USB audio descriptor. Stock units with the same identity are expected to work but have not been independently verified. The [separate volume patch research](https://github.com/masaint/su1-dsp-volume) is optional, carries significant bricking risk and is unnecessary for EQ. No firmware binaries are distributed.
 
+## Windows downloads
+
+[Install for my account](https://github.com/masaint/opensmsl/releases/download/v0.2.0/OpenSMSL-0.2.0-Setup-x64.exe) · [Portable ZIP](https://github.com/masaint/opensmsl/releases/download/v0.2.0/OpenSMSL-0.2.0-windows-x64.zip) · [SHA-256 checksums](https://github.com/masaint/opensmsl/releases/download/v0.2.0/SHA256SUMS.txt)
+
+Setup installs the editor, command-line utility, documentation and examples under `%LOCALAPPDATA%\Programs\OpenSMSL`. It adds a Start menu shortcut and an optional desktop shortcut. Close the editor and CLI before upgrading. To uninstall, go to **Settings → Apps → Installed apps → OpenSMSL**. Your library, backups and preferences remain in `%LOCALAPPDATA%\OpenSMSL`. Setup needs no administrator access and adds no startup task or drivers. The ZIP runs from any extracted folder. Both editions use the same local data and device lock.
+
+**Simple** gives you five colour-coded sliders. Adjust a user slot, click **Apply**, then **Save to DAC** if you want to keep it. **Advanced** opens the complete editor and remains the default. Switching views changes only your local preference. An **EQ OFF** banner means the hardware is bypassed, even when the curve changes.
+
+The Windows build uses Desktop Acrylic on supported Windows 11 systems and reads Segoe UI and Fluent icons from Windows. The operating system controls transparency and may show a solid background. If the backdrop API is unavailable, the editor uses an opaque dark background.
+
 ## First run
 
-1. Download and extract the Windows ZIP. The binaries are unsigned. Compare the SHA-256 manifest with the files before running. Build locally if you prefer.
+1. Run Setup or extract the Windows ZIP. The binaries are unsigned. Compare the SHA-256 manifest with the files before running. Build locally if you prefer.
 2. Close other SMSL editors. Run **OpenSMSL.exe** with the DAC connected. Allow time for signature verification, reading ten slots and a verified backup. No sign-in, browser or administrator rights are required.
-3. Choose a user slot. **Live** sends changes after a short idle period. Turn it off to stage a draft. **Apply** sends the draft. Enabling EQ or leaving bypass can raise the level.
+3. Choose a user slot. In Advanced, **Live** sends changes after a short idle period. Turn it off to stage a draft. **Apply** sends the draft. Enabling EQ or leaving bypass can raise the level.
 4. Wait for readback. **Save to DAC** writes the selected user slot to device memory. Wait for confirmation before closing or disconnecting. Export a local JSON as well.
 
 Local data, diagnostic logs, editable profiles and timestamped bank backups live in `%LOCALAPPDATA%\OpenSMSL`. Keep backups private. Restore from Settings with the amplifier off. Use one editor at a time.
@@ -43,3 +53,13 @@ The two executables are under `target\release`. Cargo needs dependencies for the
 
 The seven crates separate HID transport, wire protocol, authenticated device operations, DSP, presets, GUI and CLI. See [development status](PROGRESS.md) and [changes](CHANGELOG.md). MIT licensed. Third-party dependencies have their own licences. No affiliation with or endorsement by SMSL, XMOS, AKM or Thesycon.
 
+
+## Packaging
+
+From the repository root, run the release build above. Use Python 3.11 or later, NSIS 3 with the Modern UI headers and a third-party notices file covering the locked dependencies and fonts. With the published binaries you can find this file in the matching portable ZIP. Recheck licences if dependencies change.
+
+~~~powershell
+python installer/package.py --notices path/to/NOTICES.txt --makensis "C:\Program Files (x86)\NSIS\makensis.exe"
+~~~
+
+The script stages the allowlisted contents, builds Setup and the portable ZIP, then writes SHA256SUMS.txt under `dist`. The compiler and licence collection are build inputs only.

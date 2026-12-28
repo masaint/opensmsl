@@ -34,14 +34,20 @@ impl Graph {
             return;
         }
         let clip = ui.painter_at(outer);
-        clip.rect_filled(outer, 10., BASE);
+        clip.rect(
+            outer,
+            7.,
+            Color32::from_black_alpha(49),
+            Stroke::new(1.0_f32, Color32::from_white_alpha(25)),
+            StrokeKind::Inside,
+        );
         let paint = clip.with_clip_rect(area);
         let x = |hz: f64| area.left() + log_at(hz) as f32 * area.width();
         let y = |g: f32| area.center().y - g * area.height() / (2. * range);
         let freq = |u: f32| hz_at(((u - area.left()) / area.width()).clamp(0., 1.) as f64) as f32;
         let db = |v: f32| (area.center().y - v) * range * 2. / area.height();
         let label = |pos: Pos2, a: Align2, t: String, c: Color32| {
-            clip.text(pos, a, t, FontId::monospace(11.), c);
+            clip.text(pos, a, t, FontId::proportional(12.), c);
         };
         for base in [10., 100., 1000., 10000.] {
             for i in 1..10 {
@@ -192,7 +198,7 @@ impl Graph {
                 ));
             }
         }
-        paint.add(Shape::line(total, Stroke::new(2.3_f32, ACC)));
+        paint.add(Shape::line(total, Stroke::new(2.1_f32, ACC)));
         let node = |b: &Band| {
             pos2(
                 x(b.hz as f64),
@@ -225,7 +231,7 @@ impl Graph {
                 if i == self.selected || Some(i) == hover {
                     6.5
                 } else {
-                    4.6
+                    3.5
                 },
                 if b.enabled { c } else { BASE },
                 Stroke::new(1.3_f32, if b.enabled { BASE } else { c }),

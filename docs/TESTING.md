@@ -1,5 +1,10 @@
 # Hardware and software test report
 
+## Windows 0.2.0 update
+
+The new Simple view was exercised using simulated input at 1160 × 690 with a fixture and disconnected command sink. Tests cover applying and discarding, no automatic live send, no layout change across four sizes, protecting non-neutral bands and peak attenuation. Both views were previewed with a test profile and Windows accepted the Desktop Acrylic request. Setup was tested per-user on Windows 11. The following physical results are from the original device-library tests. The redesigned editor has not had a new physical write or listening test.
+
+
 ## Confirmed on one SU-1 DSP
 
 Windows 11 x64 and XMOS 6.20.0.18673. The test unit already ran V8.15 with a separate experimental change to the USB Audio Class volume descriptors. The HID EQ interface was unmodified. No firmware command was issued by OpenSMSL.

@@ -1,9 +1,10 @@
 [package]
 name="desktop"
-version="0.1.0"
+version="0.2.0"
 edition="2024"
 license="MIT"
 [dependencies]
+raw-window-handle="0.6.2"
 device.workspace=true
 transport.workspace=true
 protocol.workspace=true

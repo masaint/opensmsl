@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "device",
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -617,6 +617,7 @@ dependencies = [
  "eframe",
  "presets",
  "protocol",
+ "raw-window-handle",
  "rfd",
  "serde_json",
  "tracing",

@@ -1,5 +1,10 @@
 # Release status
 
+## 0.2.0
+
+Added a per-user NSIS installer and a remembered five-slider view. Tested both editor layouts with an isolated fixture, checked native Windows backdrop support and verified installation. No additional DAC write tests for this release.
+
+
 1. Identified the SU-1 DSP control collection and the v1.7.0 editor framing. Implemented offline project-signature verification.
 2. Verified hardware reads and backed up the ten-slot bank before writes. Confirmed agreement between two reads and independent factory data.
 3. Compared encoded packets with the reference editor. Verified reversible filter and post-gain changes, explicit save across power loss, restoration and all four layouts.
