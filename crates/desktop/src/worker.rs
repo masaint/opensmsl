@@ -13,6 +13,8 @@ pub enum Op {
     Pick(String),
     Refresh,
     Edit(Profile),
+    Tone(Profile, i32),
+    Flat(Profile),
     Select(u8),
     Enable(bool),
     Save,
@@ -58,7 +60,28 @@ fn perform(d: &mut Controller<Usb>, b: &mut Bank, op: Op, emit: &impl Fn(Event))
     d.check(b)?;
     let m = b.active;
     match op {
-        Op::Edit(p) => {
+        Op::Flat(p) => {
+            ensure!(
+                m >= b.factory
+                    && p.post == 0
+                    && p.bands
+                        .iter()
+                        .all(|band| band.kind == protocol::Kind::PK && band.gain == 0.),
+                "Invalid flat reset"
+            );
+            let before = d.read()?;
+            ensure!(
+                before.active == m
+                    && before.current().same(b.current())
+                    && before.enabled == b.enabled,
+                "Slot changed. Read DAC before resetting."
+            );
+            backup(&storage().join("backups"), &before)?;
+            d.apply(m, b.current(), &p, b.count)?;
+            b.slots[m as usize] = p;
+            Ok("Flat slot verified. Save to DAC to keep it.".into())
+        }
+        Op::Edit(p) | Op::Tone(p, _) => {
             d.apply(m, b.current(), &p, b.count)?;
             b.slots[m as usize] = p;
             Ok("Live verified".into())

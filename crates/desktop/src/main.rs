@@ -56,6 +56,7 @@ fn lib_path() -> PathBuf {
 }
 struct App {
     acrylic: bool,
+    levels: simple::Levels,
     io: Worker,
     ports: Vec<String>,
     chosen: Option<String>,
@@ -107,6 +108,7 @@ impl App {
                 .is_ok_and(|s| s.trim() == "simple"),
         );
         app.acrylic = fluent::backdrop(cc);
+        app.levels = simple::Levels::load(device::storage().join("simple-levels.json"));
         app
     }
     fn init(ctx: &Context, io: Worker, loaded: anyhow::Result<Library>, simple: bool) -> Self {
@@ -119,6 +121,7 @@ impl App {
             .unwrap_or_default();
         Self {
             acrylic: false,
+            levels: Default::default(),
             io,
             ports: vec![],
             chosen: None,
@@ -204,7 +207,8 @@ impl App {
         self.status = match op {
             Op::Save => "Saving and verifying",
             Op::Restore(..) => "Restoring bank",
-            Op::Edit(_) => "Writing live",
+            Op::Edit(_) | Op::Tone(..) => "Writing live",
+            Op::Flat(_) => "Backing up and resetting this slot",
             _ => "Synchronising",
         }
         .into();
@@ -221,6 +225,7 @@ impl App {
                 Event::Progress(s) => self.status = s,
                 Event::Ports(p) => self.ports = p,
                 Event::Ready(b) => {
+                    self.pending = None;
                     self.verified = true;
                     self.busy = None;
                     if self.unsynced()
@@ -239,10 +244,21 @@ impl App {
                 }
                 Event::Ack(b, s) => {
                     let op = self.busy.take();
+                    let m = b.active as usize;
                     match op {
+                        Some(Op::Tone(_, base)) => {
+                            self.edit = Some(b.current().clone());
+                            self.levels.update(m, b.current(), base);
+                        }
+                        Some(Op::Flat(_)) => {
+                            self.reset_view(b.current().clone());
+                            self.levels.clear(m);
+                        }
+                        Some(Op::Edit(_)) => self.levels.clear(m),
                         Some(Op::Save) => self.reference[b.active as usize] = b.current().clone(),
                         Some(Op::Select(_)) => self.reset_view(b.current().clone()),
                         Some(Op::Size(_) | Op::Restore(..)) => {
+                            self.levels.clear_all();
                             self.reset_view(b.current().clone());
                             self.reference = b.slots.clone();
                         }
@@ -253,17 +269,20 @@ impl App {
                 }
                 Event::Offline(s) => {
                     self.verified = false;
+                    self.pending = None;
                     self.busy = None;
                     self.status = s;
                 }
                 Event::Error(s) => {
                     self.verified = false;
+                    self.pending = None;
                     self.busy = None;
                     self.problem = s;
                     self.status = "Read DAC to retry".into();
                 }
                 Event::External => {
                     self.verified = false;
+                    self.pending = None;
                     self.busy = None;
                     self.problem = "Device changed externally. Read DAC to refresh.".into();
                     self.status = "Out of sync".into()

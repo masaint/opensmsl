@@ -48,13 +48,88 @@ fn adjust(p: &mut Profile, tone: usize, gain: f32) {
     }
 }
 
-fn with_headroom(mut p: Profile, fs: f64) -> Option<Profile> {
-    let peak = Model::new(&p, fs).peak().1;
-    // Never lift existing attenuation. Leave a flat profile at unity.
-    if peak > 0.0001 {
-        p.post -= (peak + 1.).ceil() as i32;
+// The device stores the combined post gain. Track just our automatic part,
+// bound to the full verified slot so a changed profile keeps its own level.
+type Records = [Option<(Profile, i32)>; 10];
+
+#[derive(Default)]
+pub(super) struct Levels {
+    path: Option<PathBuf>,
+    saved: Records,
+}
+impl Levels {
+    pub(super) fn load(path: PathBuf) -> Self {
+        let saved = std::fs::read(&path)
+            .ok()
+            .and_then(|s| serde_json::from_slice(&s).ok())
+            .unwrap_or_default();
+        Self {
+            path: Some(path),
+            saved,
+        }
     }
-    (p.post >= -50).then_some(p)
+    fn store(&self) {
+        if let Some(path) = &self.path
+            && let Ok(data) = serde_json::to_vec(&self.saved)
+            && let Err(e) = std::fs::write(path, data)
+        {
+            tracing::warn!("Could not save Simple gain history: {e}");
+        }
+    }
+    pub(super) fn update(&mut self, slot: usize, p: &Profile, base: i32) {
+        self.saved[slot] = (p.post < base).then(|| (p.clone(), base));
+        self.store();
+    }
+    pub(super) fn clear(&mut self, slot: usize) {
+        if self.saved[slot].take().is_some() {
+            self.store();
+        }
+    }
+    pub(super) fn clear_all(&mut self) {
+        self.saved = Default::default();
+        self.store();
+    }
+    fn baseline(&self, slot: usize, actual: &Profile) -> i32 {
+        self.saved[slot]
+            .as_ref()
+            .filter(|(known, base)| known.same(actual) && (actual.post..=0).contains(base))
+            .map_or(actual.post, |(_, base)| *base)
+    }
+}
+
+fn with_headroom(mut p: Profile, fs: f64, base: i32) -> Option<Profile> {
+    // Recompute from the level before Simple's first adjustment. Post gain is
+    // integral. Ignore floating-point noise at exact integer peaks.
+    p.post = 0;
+    let peak = Model::new(&p, fs).peak().1;
+    p.post = base.min(-((peak - 1e-5).max(0.).ceil() as i32));
+    (-50..=0).contains(&p.post).then_some(p)
+}
+
+fn flat_slot(p: &Profile) -> Profile {
+    let mut flat = p.clone();
+    flat.post = 0;
+    let n = p.bands.len();
+    if n == 32
+        && let Ok(template) =
+            serde_json::from_str::<Profile>(include_str!("../../../fixtures/flat.json"))
+    {
+        flat.bands = template.bands;
+        return flat;
+    }
+    for (i, b) in flat.bands.iter_mut().enumerate() {
+        *b = Band {
+            enabled: true,
+            kind: Kind::PK,
+            gain: 0.,
+            hz: (20. * 1000_f32.powf(i as f32 / (n - 1) as f32))
+                .round()
+                .min(20000.),
+            q: 1.4,
+            bw: None,
+        };
+    }
+    flat
 }
 
 impl App {
@@ -142,13 +217,20 @@ impl App {
                     });
                     if can && self.edit.as_ref()!=Some(&p){self.change(p.clone())}
                     ui.add_space(8.);
-                    let staged=with_headroom(p.clone(),self.fs);
+                    let (current,base)=self.bank.as_ref().map_or((p.post,p.post),|b|
+                        (b.current().post,self.levels.baseline(b.active as usize,b.current())));
+                    let staged=with_headroom(p.clone(),self.fs,base);
                     let blocked=self.bass && p.bands.iter().any(|b|b.enabled && b.hz<150. && b.gain>6.);
                     ui.horizontal(|ui|{
                         ui.add_enabled_ui(can && self.unsynced() && staged.is_some() && !blocked,|ui|{
                             if primary(ui,"  Apply  ").clicked() && let Some(q)=staged.clone(){
-                                self.change(q.clone());
-                                self.send(Op::Edit(q));
+                                let delta=q.post-current;
+                                if !(-4..=0).contains(&delta) {
+                                    let message=format!("Post gain will change from {current} to {} dB ({delta:+} dB). All active filters count, including those in Advanced. Lower amplifier volume before continuing.",q.post);
+                                    self.ask(&message,Op::Tone(q,base));
+                                }else{
+                                    self.send(Op::Tone(q,base));
+                                }
                             }
                         });
                         if ui.add_enabled(can && self.unsynced(),Button::new("Discard draft")).clicked()
@@ -162,14 +244,21 @@ impl App {
                         ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                             if blocked {ui.colored_label(WARN,"Bass limit exceeded. Check Advanced.");}
                             else if let Some(q)=staged{
-                                ui.label(if q.post!=p.post && self.unsynced(){
-                                    format!("Apply will lower post gain to {} dB for headroom",q.post)
-                                }else{format!("Post gain  {} dB",p.post)});
+                                if q.post!=current && self.unsynced(){
+                                    ui.colored_label(WARN,format!("Post gain  {current} → {} dB on Apply",q.post));
+                                }else{
+                                    ui.label(format!("Post gain  {current} dB"));
+                                }
                             }else{ui.colored_label(WARN,"Too much boost. Reduce gains in Advanced.");}
                         });
                     });
                     ui.add_space(5.);
-                    ui.label(RichText::new("Zero resets only these five controls. Existing post gain and other filters are preserved.").color(DIM));
+                    ui.horizontal(|ui|{
+                        if ui.add_enabled(can,Button::new("Reset slot to flat")).clicked(){
+                            self.ask("Reset every filter in the selected user slot and set post gain to 0 dB? This can greatly increase volume. Pause playback and lower the amplifier first. A local backup will be made. Save to DAC is separate.",Op::Flat(flat_slot(&p)));
+                        }
+                        ui.label(RichText::new("Zero affects the five sliders. Flat clears all filters in this slot and restores 0 dB.").color(DIM));
+                    });
                 });
             });
         });
@@ -222,16 +311,74 @@ mod tests {
         assert_eq!(p, original);
     }
     #[test]
-    fn draft_has_bounded_boost_and_never_raises_post() {
+    fn draft_has_bounded_boost_and_respects_manual_gain() {
         let mut p = flat();
-        assert_eq!(with_headroom(p.clone(), 48000.).unwrap().post, 0);
+        assert_eq!(with_headroom(p.clone(), 48000., 0).unwrap().post, 0);
         for i in 0..5 {
             adjust(&mut p, i, 12.);
         }
-        let mut q = with_headroom(p, 48000.).unwrap();
+        let mut q = with_headroom(p, 48000., 0).unwrap();
         assert!(q.bands.iter().all(|b| b.gain <= 6.));
-        assert!(Model::new(&q, 48000.).peak().1 <= -0.99);
+        assert!(Model::new(&q, 48000.).peak().1 <= 1e-5);
         q.post = -24;
-        assert_eq!(with_headroom(q, 48000.).unwrap().post, -24);
+        assert_eq!(with_headroom(q, 48000., -24).unwrap().post, -24);
+    }
+
+    #[test]
+    fn headroom_tracks_current_boost_and_recovers_after_reload() {
+        let mut levels = Levels::default();
+        let mut p = flat();
+        for (gain, expected) in [
+            (0.5, -1),
+            (2., -2),
+            (5.5, -6),
+            (4., -4),
+            (1., -1),
+            (0., 0),
+            (-3., 0),
+        ] {
+            let base = levels.baseline(7, &p);
+            assert_eq!(base, 0);
+            adjust(&mut p, 0, gain);
+            p = with_headroom(p, 48000., base).unwrap();
+            assert_eq!(p.post, expected);
+            levels.update(7, &p, base);
+            levels.saved =
+                serde_json::from_slice(&serde_json::to_vec(&levels.saved).unwrap()).unwrap();
+            assert_eq!(levels.baseline(8, &p), expected);
+        }
+    }
+    #[test]
+    fn respects_original_attenuation_and_unrelated_edits() {
+        let mut p = flat();
+        p.post = -2;
+        let mut levels = Levels::default();
+        adjust(&mut p, 3, 6.);
+        let mut boosted = with_headroom(p, 44100., -2).unwrap();
+        assert_eq!(boosted.post, -6);
+        levels.update(7, &boosted, -2);
+        let base = levels.baseline(7, &boosted);
+        let mut changed = boosted.clone();
+        changed.bands[1].gain = -1.;
+        assert_eq!(levels.baseline(7, &changed), -6);
+        adjust(&mut boosted, 3, 0.);
+        assert_eq!(with_headroom(boosted, 44100., base).unwrap().post, -2);
+    }
+    #[test]
+    fn full_reset_clears_hidden_filters_but_keeps_slot_and_layout() {
+        for n in [8, 16, 24, 32] {
+            let mut p = flat();
+            p.bands.truncate(n);
+            p.bands[1].kind = Kind::HP;
+            p.bands[4].gain = 12.;
+            p.post = -20;
+            let q = flat_slot(&p);
+            assert_eq!(q.bands.len(), n);
+            assert_eq!(q.name, p.name);
+            q.validate().unwrap();
+            assert_eq!(q.post, 0);
+            assert!(Model::new(&q, 48000.).peak().1.abs() < 1e-5);
+            assert!(slots(&q).iter().all(Option::is_some));
+        }
     }
 }

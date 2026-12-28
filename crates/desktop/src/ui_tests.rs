@@ -53,7 +53,7 @@ fn simple_ui_stages_edits_until_apply() {
         factory: 7,
         slots: vec![profile; 10],
     };
-    events.send(worker::Event::Ready(bank)).unwrap();
+    events.send(worker::Event::Ready(bank.clone())).unwrap();
     draw(&ctx, &mut app, vec![]);
     let ui = draw(&ctx, &mut app, vec![]);
     for label in [
@@ -67,6 +67,7 @@ fn simple_ui_stages_edits_until_apply() {
         "Apply",
         "Discard draft",
         "Zero five sliders",
+        "Reset slot to flat",
     ] {
         let r = ui[label];
         assert!(
@@ -84,10 +85,47 @@ fn simple_ui_stages_edits_until_apply() {
     assert!(!app.unsynced());
     click(&ctx, &mut app, pos2(430., y));
     click(&ctx, &mut app, ui["Apply"].center());
-    let Op::Edit(p) = commands.try_recv().unwrap() else {
+    let Op::Tone(p, 0) = commands.try_recv().unwrap() else {
         panic!("expected draft")
     };
     assert_eq!(p.bands.len(), 32);
     assert_eq!(p.bands.iter().filter(|b| b.gain < 0.).count(), 1);
     assert!(commands.try_recv().is_err());
+
+    let mut bank = bank;
+    bank.slots[7] = p;
+    events
+        .send(worker::Event::Ack(bank.clone(), "ok".into()))
+        .unwrap();
+    draw(&ctx, &mut app, vec![]);
+    click(&ctx, &mut app, pos2(680., y));
+    let ui = draw(&ctx, &mut app, vec![]);
+    click(&ctx, &mut app, ui["Apply"].center());
+    let Op::Tone(boosted, 0) = commands.try_recv().unwrap() else {
+        panic!("expected boost")
+    };
+    assert!(boosted.post < 0);
+    bank.slots[7] = boosted;
+    events.send(worker::Event::Ack(bank, "ok".into())).unwrap();
+    let ui = draw(&ctx, &mut app, vec![]);
+    click(&ctx, &mut app, ui["Zero five sliders"].center());
+    let ui = draw(&ctx, &mut app, vec![]);
+    assert!(app.unsynced());
+    assert!(
+        app.edit
+            .as_ref()
+            .unwrap()
+            .bands
+            .iter()
+            .all(|b| b.gain == 0.)
+    );
+    click(&ctx, &mut app, ui["Apply"].center());
+    assert!(commands.try_recv().is_err());
+    assert!(matches!(app.pending,Some((_,Op::Tone(ref p,0))) if p.post==0));
+    app.pending = None;
+    draw(&ctx, &mut app, vec![]);
+    let ui = draw(&ctx, &mut app, vec![]);
+    click(&ctx, &mut app, ui["Reset slot to flat"].center());
+    assert!(commands.try_recv().is_err());
+    assert!(matches!(app.pending,Some((_,Op::Flat(ref p))) if p.post==0));
 }

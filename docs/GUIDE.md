@@ -8,11 +8,13 @@ Connect the supported USB DAC and wait for **In sync**. The first read takes abo
 
 ## Simple view
 
-Select **Simple** in the top bar and choose a user slot. Factory modes stay read-only. The five sliders are Bass (100 Hz), Warmth (250 Hz), Midrange (1 kHz), Presence (3 kHz) and Treble (10 kHz). Each uses a bell with Q 1 and half-decibel steps from −6 to +6 dB. Double-click or use **Zero** to centre one slider. **Zero five sliders** preserves other filters and post gain.
+Select **Simple** in the top bar and choose a user slot. Factory modes stay read-only. The five sliders are Bass (100 Hz), Warmth (250 Hz), Midrange (1 kHz), Presence (3 kHz) and Treble (10 kHz). Each uses a bell with Q 1 and half-decibel steps from −6 to +6 dB. Double-click or use **Zero** to centre one slider. **Zero five sliders** preserves other filters and the original post gain, releasing any extra attenuation Simple added when the full response allows.
 
 OpenSMSL reuses matching bells or neutral positions. Other active filters still affect the sound. A slider marked *In use* has no free position. The DAC's 8, 16, 24 or 32 band layout stays unchanged. An existing bell at the same frequency and Q inside the slider range is treated as that slider. Use Advanced to inspect the complete slot.
 
-Changes stay in a draft until **Apply**. Apply can lower post gain when the estimated peak exceeds 0 dB, aiming for 1 dB of margin. It never automatically raises post gain. Check the displayed value before applying. **Discard draft** returns to the latest hardware readback. Apply or discard pending edits before changing views. For changes to be audible, lower amplifier gain and turn on the EQ switch. Choose **Save to DAC** to persist the applied slot.
+Changes stay in a draft until **Apply**. Simple rounds the full modelled peak up to a whole dB and uses only enough attenuation to cover it, with no extra safety margin. For example, a single +2 dB boost from flat leads to −2 dB post gain. It respects existing manual cuts. It remembers the original gain locally in `simple-levels.json` only while the verified slot matches, so reducing a boost can release the automatic cut. A gain increase or a cut greater than 4 dB needs confirmation. This estimate cannot prevent all clipping. **Discard draft** returns to the latest hardware readback. Apply or discard pending edits before changing views. For changes to be audible, lower amplifier gain and turn on the EQ switch. Choose **Save to DAC** to persist the applied slot.
+
+If zeroing the five sliders still sounds quiet, check the post gain and the other active filters. An old profile without matching gain history keeps its existing post gain. To start over, pause playback and turn the amplifier down. **Reset slot to flat** backs up the bank, clears all filters in this user slot, and restores 0 dB post gain. This is a live change after confirmation. It can increase output substantially. Wait for readback before **Save to DAC**.
 
 ## Advanced view
 
