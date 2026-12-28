@@ -1,3 +1,4 @@
+pub mod cache;
 use anyhow::{Context, Result, ensure};
 use ed25519_dalek::{Signature, VerifyingKey};
 use protocol::*;

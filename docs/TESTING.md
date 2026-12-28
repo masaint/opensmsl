@@ -1,5 +1,10 @@
 # Hardware and software test report
 
+## Windows 0.2.1 startup
+
+Two read-only connections to a 32-band SU-1 DSP returned identical banks, including the selected slot, bypass and all 320 filters. The timed library calls included opening the device and authentication. A full read and backup took 12.34 seconds. The cached connection delivered the verified active preset after 2.99 seconds and finished in 5.16 seconds. Timings exclude desktop process startup and vary by system. No settings were written. Automated tests cover corrupted data, other device paths, changed profiles, full refresh and draft preservation during background verification.
+
+
 ## Windows 0.2.0 update
 
 The new Simple view was exercised using simulated input at 1160 × 690 with a fixture and disconnected command sink. Tests cover applying and discarding, no automatic live send, no layout change across four sizes, protecting non-neutral bands and peak attenuation. Both views were previewed with a test profile and Windows accepted the Desktop Acrylic request. Setup was tested per-user on Windows 11. An isolated setup copy passed install, upgrade and uninstall tests. Regression tests also cover post gain recovery, stored manual cuts, confirmation before raising levels and a full slot reset. The new reset path has only been tested offline. The following physical results are from the original device-library tests. The redesigned editor has not had a new physical write or listening test.

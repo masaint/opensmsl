@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use device::{Controller, backup, storage};
+use device::{Controller, backup, cache::PresetCache, storage};
 use eframe::egui;
 use protocol::{Bank, Profile};
 use std::{
@@ -25,7 +25,9 @@ pub enum Event {
     Ports(Vec<String>),
     Progress(String),
     Offline(String),
-    Ready(Bank),
+    Ready(Bank, bool),
+    Checked(Bank),
+    CacheError,
     Ack(Bank, String),
     Error(String),
     External,
@@ -34,29 +36,45 @@ pub struct Worker {
     pub tx: Sender<Op>,
     pub rx: Receiver<Event>,
 }
-fn read(d: &mut Controller<Usb>, emit: &impl Fn(Event)) -> Result<Bank> {
-    let count = d.count()?;
-    let enabled = d.enabled()?;
-    let active = d.meta(255)?.0;
-    let mut slots = vec![];
-    for m in 0..10 {
-        emit(Event::Progress(format!("Reading slot {} of 10", m + 1)));
-        slots.push(d.read_profile(m, count)?);
-    }
-    let b = Bank {
-        firmware: d.firmware.clone(),
-        active,
-        enabled,
-        count,
-        factory: 7,
-        slots,
-    };
-    b.validate()?;
-    d.check(&b)?;
-    backup(&storage().join("backups"), &b)?;
-    Ok(b)
+fn cache_for(path: &str, d: &Controller<Usb>) -> PresetCache {
+    PresetCache::new(storage().join("cache"), path, &d.firmware)
 }
-fn perform(d: &mut Controller<Usb>, b: &mut Bank, op: Op, emit: &impl Fn(Event)) -> Result<String> {
+
+fn remember(cache: &PresetCache, b: &Bank, emit: &impl Fn(Event)) {
+    if let Err(e) = cache.store(b) {
+        tracing::warn!("Preset cache unavailable: {e}");
+        emit(Event::CacheError);
+    }
+}
+
+fn load(d: &mut Controller<Usb>, path: &str, force: bool, emit: &impl Fn(Event)) -> Result<Bank> {
+    let cache = cache_for(path, d);
+    let cached = std::cell::Cell::new(false);
+    let bank = d.editor_bank(
+        &cache,
+        force,
+        |s| emit(Event::Progress(s)),
+        |b| {
+            cached.set(true);
+            emit(Event::Ready(b.clone(), true));
+        },
+    )?;
+    backup(&storage().join("backups"), &bank)?;
+    remember(&cache, &bank, emit);
+    if cached.get() {
+        emit(Event::Checked(bank.clone()));
+    } else {
+        emit(Event::Ready(bank.clone(), false));
+    }
+    Ok(bank)
+}
+fn perform(
+    d: &mut Controller<Usb>,
+    b: &mut Bank,
+    op: Op,
+    emit: &impl Fn(Event),
+    cache: &PresetCache,
+) -> Result<String> {
     d.check(b)?;
     let m = b.active;
     match op {
@@ -107,7 +125,8 @@ fn perform(d: &mut Controller<Usb>, b: &mut Bank, op: Op, emit: &impl Fn(Event))
             let current = d.read()?;
             backup(&storage().join("backups"), &current)?;
             d.resize(n)?;
-            *b = read(d, emit)?;
+            *b = d.editor_bank(cache, true, |s| emit(Event::Progress(s)), |_| {})?;
+            backup(&storage().join("backups"), b)?;
             Ok("Layout verified".into())
         }
         Op::Restore(path, save) => {
@@ -132,25 +151,32 @@ pub fn start(ctx: egui::Context) -> Worker {
         let mut next = Instant::now();
         let mut poll = 0;
         let mut suspended = false;
+        let mut force = false;
         loop {
             match requests.recv_timeout(Duration::from_millis(100)) {
                 Err(RecvTimeoutError::Disconnected) => return,
                 Ok(Op::Pick(p)) => {
+                    force = false;
                     chosen = Some(p);
                     online = None;
                     next = Instant::now();
                     suspended = false;
                 }
                 Ok(Op::Refresh) => {
+                    force = true;
                     online = None;
                     next = Instant::now();
                     suspended = false;
                 }
                 Ok(op) => {
-                    if let Some((dev, bank, _, _)) = &mut online {
+                    if let Some((dev, bank, _, path)) = &mut online {
+                        let cache = cache_for(path, dev);
                         tracing::info!("processing EQ request");
-                        match perform(dev, bank, op, &emit) {
-                            Ok(s) => emit(Event::Ack(bank.clone(), s)),
+                        match perform(dev, bank, op, &emit, &cache) {
+                            Ok(s) => {
+                                remember(&cache, bank, &emit);
+                                emit(Event::Ack(bank.clone(), s));
+                            }
                             Err(e) => {
                                 emit(Event::Error(format!("{e:#}")));
                                 online = None;
@@ -241,12 +267,12 @@ pub fn start(ctx: egui::Context) -> Worker {
                 let r = (|| -> Result<_> {
                     let lock = device::acquire()?;
                     let mut dev = device::physical(&path).context("Opening DAC")?;
-                    let bank = read(&mut dev, &emit)?;
+                    let bank = load(&mut dev, &path, force, &emit)?;
                     Ok((dev, bank, lock, path))
                 })();
                 match r {
                     Ok((d, b, l, p)) => {
-                        emit(Event::Ready(b.clone()));
+                        force = false;
                         online = Some((d, b, l, p));
                     }
                     Err(e) => {

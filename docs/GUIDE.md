@@ -4,7 +4,11 @@
 
 Keep amplifier gain low when switching presets, reconnecting USB, bypassing or restoring. A negative post gain is not a master volume or guaranteed anti-clipping limiter. Close the SMSL browser editor and other OpenSMSL processes. The UI and CLI share a device lock. If a stale window owns it, close that window.
 
-Connect the supported USB DAC and wait for **In sync**. The first read takes about 10–20 seconds on the test PC. The status bar shows discovery and any connection errors. The app backs up the current hardware bank locally before editing. If there is more than one matching DAC choose one explicitly. On disconnect the editor retains the last view and suspends hardware changes. It reopens and reads the device on return. Use **Read DAC** after a failure or external modification. A failed batch can leave some changes applied. Writes are never automatically replayed after a connection loss.
+Connect the supported USB DAC. **The first sync normally takes 10–20 seconds.** This is expected after updating from 0.2.0, on a new device path or when there is no valid cache for the firmware and layout. The editor reads ten presets, verifies a backup and caches the bank under `%LOCALAPPDATA%\OpenSMSL\cache`. The cache stays private on your PC.
+
+On subsequent launches, the editor verifies the device identity, current preset, band layout, bypass and user preset labels against the DAC before showing the editor. You can start adjusting the active preset while remaining user slots are checked. The worker queues edits until the local bank backup is verified. **In sync** means the checks are complete. Inactive factory presets are reused from cache. Selecting any slot reads its filters from hardware. Verified edits, switches and saves update the cache. Only **Save to DAC** explicitly persists your edited slot on the device. The cache never replays edits.
+
+**Read DAC** ignores the cache and reads every preset again. A missing or invalid cache automatically triggers a full sync. The status bar shows discovery and any connection errors. The app backs up the current hardware bank locally before editing. If there is more than one matching DAC choose one explicitly. On disconnect the editor retains the last view and suspends hardware changes. It reopens and reads the device on return. Use **Read DAC** after a failure or external modification. A failed batch can leave some changes applied. Writes are never automatically replayed after a connection loss.
 
 ## Simple view
 

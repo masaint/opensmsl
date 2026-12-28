@@ -53,7 +53,9 @@ fn simple_ui_stages_edits_until_apply() {
         factory: 7,
         slots: vec![profile; 10],
     };
-    events.send(worker::Event::Ready(bank.clone())).unwrap();
+    events
+        .send(worker::Event::Ready(bank.clone(), true))
+        .unwrap();
     draw(&ctx, &mut app, vec![]);
     let ui = draw(&ctx, &mut app, vec![]);
     for label in [
@@ -77,6 +79,15 @@ fn simple_ui_stages_edits_until_apply() {
     }
     let y = (ui["Bass"].center().y + ui["100 Hz"].center().y) * 0.5;
     click(&ctx, &mut app, pos2(430., y));
+    assert!(app.unsynced());
+    assert!(app.original.is_none());
+    let draft = app.edit.clone();
+    let mut checked = bank.clone();
+    checked.slots[9].post = -3;
+    events.send(worker::Event::Checked(checked)).unwrap();
+    draw(&ctx, &mut app, vec![]);
+    assert_eq!(app.edit, draft);
+    assert_eq!(app.original.as_ref().unwrap().slots[9].post, -3);
     assert!(app.unsynced());
     app.last_edit = Instant::now() - Duration::from_secs(1);
     let ui = draw(&ctx, &mut app, vec![]);

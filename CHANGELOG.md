@@ -1,3 +1,8 @@
+# 0.2.1 · Faster startup
+
+- Cache verified presets per Windows HID path, firmware and band count. Open the active slot first and verify remaining user slots in the background.
+- Explain the normal first-sync delay and keep Read DAC available for a complete refresh.
+
 # 0.2.0 · Windows Acrylic and Simple view
 
 - Optional per-user Setup with Start menu integration, desktop shortcut and uninstall support. Portable builds remain available.

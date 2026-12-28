@@ -553,7 +553,7 @@ impl App {
  ui.add_enabled_ui(can,|ui|{
  if ui.button("Restore bank from JSON…").clicked()&&let Some(path)=rfd::FileDialog::new().set_directory(device::storage().join("backups")).add_filter("Bank",&["json"]).pick_file(){
  self.ask("Replace all user slots, mode, layout and bypass from backup? Pause playback and turn off the amplifier.",Op::Restore(path,self.save_restore));}
- if ui.button("Restore first connection this session").clicked()&&let Some(b)=&self.original{
+ if ui.add_enabled(self.original.is_some(), Button::new("Restore first connection this session")).clicked()&&let Some(b)=&self.original{
  match device::backup(&device::storage().join("backups"),b){Ok(path)=>self.ask("Restore the session's original hardware bank? Switch off the amplifier first.",Op::Restore(path,self.save_restore)),Err(e)=>self.problem=e.to_string()}
  }
  });

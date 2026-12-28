@@ -18,7 +18,7 @@ fn main() -> Result<()> {
     let cmd = a(0).unwrap_or("help");
     if matches!(cmd, "help" | "--help" | "-h") {
         println!(
-            "OpenSMSL 0.2.0 | SMSL SU-1 DSP V8.15
+            "OpenSMSL 0.2.1 | SMSL SU-1 DSP V8.15
 Read: list | info | read | export FILE.json | export FILE.txt | backup FILE.json
 Local: convert INPUT OUTPUT
 Write: select SLOT | enable on|off | count 8|16|24|32 | load FILE

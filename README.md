@@ -14,7 +14,7 @@ OpenSMSL sends HID reports directly to the DAC. The DAC runs the filters and kee
 
 ## Windows downloads
 
-[Install for my account](https://github.com/masaint/opensmsl/releases/download/v0.2.0/OpenSMSL-0.2.0-Setup-x64.exe) · [Portable ZIP](https://github.com/masaint/opensmsl/releases/download/v0.2.0/OpenSMSL-0.2.0-windows-x64.zip) · [SHA-256 checksums](https://github.com/masaint/opensmsl/releases/download/v0.2.0/SHA256SUMS.txt)
+[Install for my account](https://github.com/masaint/opensmsl/releases/download/v0.2.1/OpenSMSL-0.2.1-Setup-x64.exe) · [Portable ZIP](https://github.com/masaint/opensmsl/releases/download/v0.2.1/OpenSMSL-0.2.1-windows-x64.zip) · [SHA-256 checksums](https://github.com/masaint/opensmsl/releases/download/v0.2.1/SHA256SUMS.txt)
 
 Setup installs the editor, command-line utility, documentation and examples under `%LOCALAPPDATA%\Programs\OpenSMSL`. It adds a Start menu shortcut and an optional desktop shortcut. Close the editor and CLI before upgrading. To uninstall, go to **Settings → Apps → Installed apps → OpenSMSL**. Your library, backups and preferences remain in `%LOCALAPPDATA%\OpenSMSL`. Setup needs no administrator access and adds no startup task or drivers. The ZIP runs from any extracted folder. Both editions use the same local data and device lock.
 
@@ -25,11 +25,11 @@ The Windows build uses Desktop Acrylic on supported Windows 11 systems and reads
 ## First run
 
 1. Run Setup or extract the Windows ZIP. The binaries are unsigned. Compare the SHA-256 manifest with the files before running. Build locally if you prefer.
-2. Close other SMSL editors. Run **OpenSMSL.exe** with the DAC connected. Allow time for signature verification, reading ten slots and a verified backup. No sign-in, browser or administrator rights are required.
+2. Close other SMSL editors. Run **OpenSMSL.exe** with the DAC connected. **A 10–20 second first sync is normal.** The editor verifies the DAC, reads all ten presets and makes a local backup. On later starts it checks the active slot first and finishes checking the remaining user slots in the background. **Read DAC** forces a full refresh. No sign-in, browser or administrator rights are required.
 3. Choose a user slot. In Advanced, **Live** sends changes after a short idle period. Turn it off to stage a draft. **Apply** sends the draft. Enabling EQ or leaving bypass can raise the level.
 4. Wait for readback. **Save to DAC** writes the selected user slot to device memory. Wait for confirmation before closing or disconnecting. Export a local JSON as well.
 
-Local data, diagnostic logs, editable profiles and timestamped bank backups live in `%LOCALAPPDATA%\OpenSMSL`. Keep backups private. Restore from Settings with the amplifier off. Use one editor at a time.
+Local data, diagnostic logs, cached presets, editable profiles and timestamped bank backups live in `%LOCALAPPDATA%\OpenSMSL`. Keep backups private. Restore from Settings with the amplifier off. Use one editor at a time.
 
 ## Features
 

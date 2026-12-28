@@ -1,5 +1,10 @@
 # Release status
 
+## 0.2.1
+
+Added local preset caching, a first-sync explanation and a forced refresh. Compared full and cached hardware reads, including all user and factory bands. See [timings](docs/TESTING.md).
+
+
 ## 0.2.0
 
 Added a per-user NSIS installer and a remembered five-slider view. Tested both editor layouts with an isolated fixture, checked native Windows backdrop support and verified installation. No additional DAC write tests for this release.

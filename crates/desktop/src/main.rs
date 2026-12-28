@@ -224,7 +224,22 @@ impl App {
             match event {
                 Event::Progress(s) => self.status = s,
                 Event::Ports(p) => self.ports = p,
-                Event::Ready(b) => {
+                Event::CacheError => {
+                    self.notice =
+                        "Could not update preset cache. Next launch may take longer.".into()
+                }
+                Event::Checked(b) => {
+                    if self.original.is_none() {
+                        self.original = Some(b.clone());
+                    }
+                    self.reference = b.slots.clone();
+                    self.bank = Some(b);
+                    // Do not overwrite a draft created while the other slots loaded.
+                    if self.busy.is_none() {
+                        self.status = "In sync".into();
+                    }
+                }
+                Event::Ready(b, cached) => {
                     self.pending = None;
                     self.verified = true;
                     self.busy = None;
@@ -234,13 +249,18 @@ impl App {
                         self.add_local(p, "Recovered");
                         self.notice = "Previous unsent draft saved to Library".into()
                     }
-                    if self.original.is_none() {
+                    if !cached && self.original.is_none() {
                         self.original = Some(b.clone())
                     }
                     self.reference = b.slots.clone();
                     self.reset_view(b.current().clone());
                     self.bank = Some(b);
-                    self.status = "In sync".into();
+                    self.status = if cached {
+                        "Active preset verified · Checking remaining user slots"
+                    } else {
+                        "In sync"
+                    }
+                    .into();
                 }
                 Event::Ack(b, s) => {
                     let op = self.busy.take();
@@ -408,7 +428,7 @@ impl App {
  ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
  if fluent::tool(ui,true,"\u{e713}","Settings").clicked(){self.settings=true}
  ui.add_enabled_ui(edit&&!self.unsynced(),|ui|{if primary(ui,"Save to DAC").on_hover_text("Persist active user slot to flash").clicked(){self.ask("Write the verified active user slot to device memory?",Op::Save)}});
- if idle&&btn(ui,"\u{e72c}   Read DAC").on_hover_text("Refresh from the device").clicked(){
+ if idle&&btn(ui,"\u{e72c}   Read DAC").on_hover_text("Read all 10 presets directly from the DAC and rebuild the cache").clicked(){
  if self.dirty()||self.unsynced(){self.ask("Reload from hardware? The undo history will clear.",Op::Refresh)}else{self.send(Op::Refresh)}
  }
  });
@@ -594,8 +614,12 @@ impl App {
                             }
                             if self.ports.is_empty() {
                                 ui.label("Connect your DAC or open a profile in the library.");
-                            } else {
-                                ui.label("Reading hardware settings and preparing a local backup.");
+                            } else if self.status.starts_with("First sync"){
+                                    ui.label("The first sync normally takes 10–20 seconds. Presets are cached for faster starts.");
+                                }else if self.status.starts_with("Checking the active"){
+                                    ui.label("Using cached presets and checking your current settings.");
+                                }else{
+                                    ui.label("Reading hardware settings and preparing a local backup.");
                             }
                         });
                     });
