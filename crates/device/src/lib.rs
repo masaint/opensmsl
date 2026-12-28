@@ -19,3 +19,45 @@ fn authenticate(link:&mut dyn Link)->Result<()>{
 }
 pub fn open(path:&str)->Result<Usb>{let mut l=Usb::open(path)?;authenticate(&mut l)?;Ok(l)}
 
+
+pub struct Controller<L:Link>{link:L,pub firmware:String}
+impl<L:Link> Controller<L>{
+ pub fn connect(mut link:L)->Result<Self>{
+ authenticate(&mut link)?;
+ let id=link.exchange(frame(0x8f,&[]))?;
+ ensure!(id[3..7]==[0xdd,0x85,0x2a,0x15]&&text(&id[7..23])?=="SMSL SU-1 DSP"&&text(&id[23..39])?=="SMSL","Unexpected device");
+ let fw=link.exchange(frame(0xf1,&[]))?;
+ ensure!(fw[3]<=60,"Version length");
+ let firmware=text(&fw[4..4+fw[3] as usize])?;
+ ensure!(firmware=="hf87611_v8.1.5_b00","Unsupported firmware {firmware}");
+ let counts=link.exchange(frame(0x91,&[]))?;
+ ensure!(counts[3..5]==[10,7],"Unexpected slot counts");
+ Ok(Self{link,firmware})
+ }
+ fn ask(&mut self,code:u8,args:&[u8])->Result<Frame>{self.link.exchange(frame(code,args)).with_context(||format!("Query {code:02X} {args:?}"))}
+ pub fn count(&mut self)->Result<u8>{let n=self.ask(0xb4,&[])?[3];ensure!([8,16,24,32].contains(&n),"Unsupported band count {n}");Ok(n)}
+ pub fn enabled(&mut self)->Result<bool>{let n=self.ask(0x9e,&[])?[3];ensure!(n<=1,"Invalid EQ state");Ok(n!=0)}
+ pub fn meta(&mut self,m:u8)->Result<(u8,i32,String)>{
+ ensure!(m==255||m<10,"Slot out of range");
+ let r=self.ask(139,&[m])?;ensure!(r[3]<10&&(m==255||r[3]==m),"Mode mismatch");
+ Ok((r[3],i32::from_le_bytes(r[4..8].try_into()?),text(&r[8..24])?))
+ }
+ pub fn band(&mut self,m:u8,i:u8)->Result<Band>{
+ ensure!(m<10&&i<32,"Band address");
+ let r=self.ask(142,&[m,i])?;
+ Band::decode(&r,m,i).with_context(||format!("Reading {m}/{i}: {:02x?}",&r[..22]))
+ }
+ pub fn read_profile(&mut self,m:u8,n:u8)->Result<Profile>{
+ let (_,post,name)=self.meta(m)?;
+ let bands=(0..n).map(|i|self.band(m,i)).collect::<Result<Vec<_>>>()?;
+ Ok(Profile{version:1,name,post,bands})
+ }
+ pub fn read(&mut self)->Result<Bank>{
+ let count=self.count()?;let enabled=self.enabled()?;let active=self.meta(255)?.0;
+ let slots=(0..10).map(|m|self.read_profile(m,count)).collect::<Result<_>>()?;
+ ensure!(self.meta(255)?.0==active&&self.count()?==count&&self.enabled()?==enabled,"Device changed during read");
+ let bank=Bank{firmware:self.firmware.clone(),active,count,enabled,factory:7,slots};bank.validate()?;Ok(bank)
+ }
+}
+pub fn physical(path:&str)->Result<Controller<Usb>>{Controller::connect(Usb::open(path)?)}
+
