@@ -73,3 +73,29 @@ impl Bank{
  }
 }
 
+
+pub fn encode_band(m:u8,i:u8,b:&Band)->Result<Frame>{
+ ensure!((7..10).contains(&m)&&i<32,"Only user slots are editable");
+ b.validate()?;
+ let mut r=frame(141,&[m,i,if b.enabled{b.kind.code()}else{0}]);
+ for (k,v) in [b.hz,b.q,b.width(),b.gain].iter().enumerate(){r[6+k*4..10+k*4].copy_from_slice(&v.to_le_bytes())}
+ Ok(r)
+}
+pub fn encode_meta(m:u8,post:i32,name:&str)->Result<Frame>{
+ ensure!((7..10).contains(&m)&&(-50..=0).contains(&post),"Invalid user slot or post gain");
+ ensure!(!name.trim().is_empty()&&name.len()<=16&&!name.chars().any(char::is_control),"Device names need 1–16 UTF-8 bytes");
+ let mut r=frame(140,&[m]);r[4..8].copy_from_slice(&post.to_le_bytes());r[8..8+name.len()].copy_from_slice(name.as_bytes());Ok(r)
+}
+#[cfg(test)]mod tests{
+ use super::*;
+ #[test]fn example(){
+ let mut b=Band::flat(565.);b.enabled=true;b.gain=-1.;
+ let r=encode_band(8,15,&b).unwrap();
+ assert_eq!(&r[..22],&[1,119,141,8,15,2,0,64,13,68,51,51,179,63,37,201,201,67,0,0,128,191]);
+ let mut s=r;s[2]=142;assert!(Band::decode(&s,8,15).unwrap().equivalent(&b));assert!(Band::decode(&s,8,14).is_err());
+ assert!(parse(&s[..61]).is_err());assert!(encode_band(1,2,&b).is_err());
+ b.hz=f32::NAN;assert!(b.validate().is_err());
+ assert!(encode_meta(8,1,"test").is_err());
+ }
+}
+

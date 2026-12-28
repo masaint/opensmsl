@@ -25,7 +25,7 @@ impl Usb {
 }
 impl Link for Usb{
  fn send(&mut self,r:Frame)->Result<()>{
- ensure!(r[0]==1&&r[1]==0x77&&matches!(r[2],0xc0|0x8f|0xf1|0x91|0x9e|0x8b|0x8e|0xb4),"Command outside EQ allowlist");
+ ensure!(r[0]==1&&r[1]==0x77&&matches!(r[2],0xc0|0x8f|0xf1|0x91|0x9e|0x8b|0x8e|0xb4|0x8a|0x8c|0x8d|0x92|0x9d|0xb3),"Command outside EQ allowlist");
  std::thread::sleep(Duration::from_millis(26).saturating_sub(self.last.elapsed()));
  let mut buf=[0;64];
  for _ in 0..32{if self.dev.read_timeout(&mut buf,0)?==0{break}}
@@ -39,12 +39,12 @@ impl Link for Usb{
  let mut feature=false;while Instant::now()<deadline{
  let n=self.dev.read_timeout(&mut b,if r[2]==0xc0{100}else{30})?;
  if n==0{
- if !feature&&self.last.elapsed().as_millis()>=if r[2]==0xc0{150}else{25}{
+ if !feature&&self.last.elapsed().as_millis()>=if r[2]==0xc0{150}else if r[2]==0x92{600}else{25}{
  feature=true;
  let mut reply=[0;64];reply[0]=1;
  let len=self.dev.get_feature_report(&mut reply)?;
  if reply[..3]==r[..3] && len==64 {tracing::debug!("feature response"); return Ok(reply)}
- eprintln!("feature length {}, header {:02x?}",len,&reply[..7]);
+ tracing::debug!(len,"unexpected feature reply");
  }
  continue
 }

@@ -17,9 +17,6 @@ fn authenticate(link:&mut dyn Link)->Result<()>{
  key.verify_strict(&[b"XMOS-A316-AUTH-V1".as_slice(),&challenge[2..]].concat(),&Signature::from_bytes(&sig)).context("Device signature rejected")?;
  Ok(())
 }
-pub fn open(path:&str)->Result<Usb>{let mut l=Usb::open(path)?;authenticate(&mut l)?;Ok(l)}
-
-
 pub struct Controller<L:Link>{link:L,pub firmware:String}
 impl<L:Link> Controller<L>{
  pub fn connect(mut link:L)->Result<Self>{
@@ -60,4 +57,37 @@ impl<L:Link> Controller<L>{
  }
 }
 pub fn physical(path:&str)->Result<Controller<Usb>>{Controller::connect(Usb::open(path)?)}
+
+
+impl<L:Link> Controller<L>{
+ pub fn set_band(&mut self,m:u8,i:u8,b:&Band,n:u8)->Result<()>{
+ ensure!(i<n,"Invalid index");
+ self.link.send(encode_band(m,i,b)?)?;
+ let actual=self.band(m,i)?;
+ ensure!(b.equivalent(&actual),"Readback differs at slot {m}, band {}: {actual:?}",i+1);Ok(())
+ }
+ pub fn set_meta(&mut self,m:u8,post:i32,name:&str)->Result<()>{
+ self.link.send(encode_meta(m,post,name)?)?;
+ ensure!(self.meta(m)?==(m,post,name.into()),"Name or post gain rejected");Ok(())
+ }
+ pub fn select(&mut self,m:u8)->Result<()>{
+ ensure!(m<10,"Slot out of range");
+ self.link.send(frame(138,&[m]))?;
+ ensure!(self.meta(255)?.0==m,"Slot selection rejected");Ok(())
+ }
+ pub fn enable(&mut self,on:bool)->Result<()>{
+ let _ack=self.ask(157,&[on as u8])?;
+ ensure!(self.enabled()?==on,"Enable state rejected");Ok(())
+ }
+ pub fn persist(&mut self,m:u8)->Result<()>{
+ ensure!((7..10).contains(&m),"Select a user slot before saving");
+ let a=self.ask(146,&[m])?;
+ ensure!(a[3]==0,"Save rejected ({})",a[3]);
+ ensure!(self.meta(255)?.0==m,"Save did not activate selected slot");Ok(())
+ }
+ pub fn resize(&mut self,n:u8)->Result<()>{
+ ensure!([8,16,24,32].contains(&n),"Invalid band count");
+ let a=self.ask(179,&[n])?;ensure!(a[3..5]==[0,n]&&self.count()?==n,"Band count rejected");Ok(())
+ }
+}
 
